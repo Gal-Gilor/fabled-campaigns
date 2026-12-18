@@ -6,6 +6,7 @@ import { campaignsSchema } from './schema/campaigns';
 import { usageEventsSchema } from './schema/usage_events';
 import { userSettingsSchema } from './schema/user_settings';
 import { rateLimitsSchema } from './schema/rate_limits';
+import { feedbackSchema } from './schema/feedback';
 
 async function dropCollectionTables() {
   const pool = new Pool({ connectionString: process.env.DATABASE_URL_UNPOOLED });
@@ -34,6 +35,8 @@ async function migrate() {
     await pool.query(collectionsSchema);
     await pool.query(usageEventsSchema);
     await pool.query(rateLimitsSchema);
+    // Feedback has a FK to users, so it must run after authSchema
+    await pool.query(feedbackSchema);
     console.log('Migration complete');
   } finally {
     await pool.end();
