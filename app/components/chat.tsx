@@ -25,6 +25,7 @@ import { useSession } from 'next-auth/react';
 import { VALID_TERRAINS, VALID_SETTINGS, type Terrain, type Setting } from '../lib/mapPrompts';
 import { ChatMarkdown } from './chat-markdown';
 import { ChatInputForm } from './chat-input';
+import FeedbackButton from './feedback-button';
 import { ToolProgress, ProgressSummary, ThinkingIndicator, GETTING_STARTED_PROGRESS } from './tool-progress';
 
 const MAP_TOOL_NAMES = new Set(['mapAgent', 'editEncounterMap']);
@@ -1102,6 +1103,7 @@ export default function Chat({ initialSessionId }: ChatProps) {
         {authStatus === 'unauthenticated' && <GuestBanner />}
 
         {/* Messages */}
+        <div className="relative flex-1 min-h-0 flex flex-col">
         <div className="flex-1 overflow-y-auto px-4 py-6 space-y-4">
           {messages.map((message: ReturnType<typeof useChat>['messages'][number], msgIndex) => {
             const isLastMessage = msgIndex === messages.length - 1;
@@ -1215,6 +1217,8 @@ export default function Chat({ initialSessionId }: ChatProps) {
           })}
           {showThinking && <ThinkingIndicator />}
           <div ref={messagesEndRef} />
+        </div>
+        <FeedbackButton anchored />
         </div>
 
         {/* Input */}
