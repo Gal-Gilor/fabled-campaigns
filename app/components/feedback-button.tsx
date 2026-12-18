@@ -34,9 +34,8 @@ export default function FeedbackButton({ anchored = false }: { anchored?: boolea
         type="button"
         aria-label="Send feedback"
         onClick={() => setOpen(true)}
-        className={`${placement} print:hidden flex items-center justify-center gap-2 rounded-full text-sm font-medium cursor-pointer w-11 h-11 md:w-auto md:h-auto md:px-4 md:py-2.5 hover:bg-[var(--neutral-100)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary-blue)]`}
+        className={`${placement} print:hidden flex items-center justify-center gap-2 rounded-full text-sm font-medium cursor-pointer w-11 h-11 md:w-auto md:h-auto md:px-4 md:py-2.5 bg-white hover:bg-[var(--neutral-100)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary-blue)]`}
         style={{
-          background: '#fff',
           border: '1px solid var(--neutral-300)',
           color: 'var(--neutral-700)',
           fontFamily: 'var(--font-roboto), sans-serif',

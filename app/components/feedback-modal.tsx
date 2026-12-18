@@ -158,7 +158,7 @@ export default function FeedbackModal({ onClose }: { onClose: () => void }) {
         role="dialog"
         aria-modal="true"
         aria-labelledby="feedback-title"
-        className="relative bg-white rounded-xl w-full max-w-[28rem] mx-4 p-6 max-h-[90vh] overflow-y-auto"
+        className="relative bg-white rounded-xl w-full max-w-[28rem] mx-4 p-6 max-h-[90vh] overflow-y-auto [@media(max-height:700px)]:p-4 [@media(max-height:700px)]:max-h-[96vh]"
         style={{
           border: '1px solid var(--neutral-200)',
           fontFamily: 'var(--font-roboto), sans-serif',
@@ -268,7 +268,8 @@ export default function FeedbackModal({ onClose }: { onClose: () => void }) {
               maxLength={FEEDBACK_MESSAGE_MAX}
               rows={5}
               disabled={sending}
-              className={`${inputClass} mt-1 resize-y`}
+              // Shorter on short screens (iPhone SE) so Send stays in view without scrolling
+              className={`${inputClass} mt-1 resize-y [@media(max-height:700px)]:h-20`}
               style={inputStyle}
             />
             <p className="mt-1 text-xs text-right" style={{ color: 'var(--neutral-500)' }}>
