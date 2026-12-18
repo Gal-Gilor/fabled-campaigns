@@ -22,7 +22,12 @@ export const feedbackSubmitSchema = z.object({
     v => (typeof v === 'string' ? v.trim() || undefined : v),
     z.email().max(254).optional(),
   ),
-  pagePath: z.string().startsWith('/').max(300).optional(),
+  // No whitespace or control characters: the path is printed on its own line in the alert email
+  pagePath: z
+    .string()
+    .max(300)
+    .regex(/^\/[^\s\p{Cc}]*$/u)
+    .optional(),
   // Honeypot: real users never fill this in
   website: z.string().max(500).optional(),
   turnstileToken: z.string().max(2048).optional(),

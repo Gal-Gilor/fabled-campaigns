@@ -90,7 +90,7 @@ Add after the transcribe constants:
 // rate_limits key: incrementRateLimit deletes all rows from earlier windows
 // whenever any key starts a new window, so a longer window would reset hourly.
 export const FEEDBACK_API_PATH = '/api/feedback';
-export const FEEDBACK_MAX_BYTES = 8 * 1024;
+export const FEEDBACK_MAX_BYTES = 16 * 1024;
 export const FEEDBACK_RATE_WINDOW_MS = TRANSCRIBE_RATE_WINDOW_MS;
 export const FEEDBACK_USER_LIMIT_PER_WINDOW = 10;
 export const FEEDBACK_GUEST_LIMIT_PER_WINDOW = 3;

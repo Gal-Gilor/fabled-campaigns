@@ -406,7 +406,7 @@ round trip, and the chat route makes one before the model starts responding.
 
 ## API reference
 
-All routes except `/api/chat` and `/api/auth/*` return `401` without a signed-in session.
+All routes except `/api/chat`, `POST /api/feedback`, and `/api/auth/*` return `401` without a signed-in session. `PATCH /api/feedback/[id]` returns `404` instead, so the admin route is not revealed.
 `/api/chat` also works for guests, but nothing is saved.
 
 | Route | Method | Description |
@@ -445,7 +445,7 @@ dropped. If no other session uses it, the response is `{ deleted: false, reason:
 artifacts, and Blob files are deleted.
 
 `POST /api/feedback` rejects bad requests in order: a non-JSON content type (`415`), a body over
-8 KB (`413`), a foreign origin (`403`), more than 10 submissions per hour for a signed-in user or
+16 KB (`413`), a foreign origin (`403`), more than 10 submissions per hour for a signed-in user or
 3 per hour for a guest IP (`429`), invalid input (`400`), and a failed Turnstile check (`403`). It
 returns `503` when the rate-limit counter or Turnstile is unavailable, or when the site-wide cap
 of 200 submissions per hour is reached. A filled honeypot field returns `200 { ok: true }` and

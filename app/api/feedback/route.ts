@@ -59,8 +59,14 @@ export async function POST(req: Request) {
 
   if (!isSameOrigin(req.headers)) return fail(403, 'bad-origin');
 
-  const session = await auth();
-  const userId = session?.user?.id ?? null;
+  // The session lookup hits the database when a sign-in cookie is present
+  let userId: string | null;
+  try {
+    const session = await auth();
+    userId = session?.user?.id ?? null;
+  } catch (err) {
+    return fail(503, 'session-unavailable', describeError(err));
+  }
   const ip = clientIp(req.headers);
   const windowStart = rateLimitWindowStart(Date.now(), FEEDBACK_RATE_WINDOW_MS);
 
@@ -72,7 +78,12 @@ export async function POST(req: Request) {
     return fail(503, 'rate-limit-unavailable', describeError(err));
   }
 
-  const text = await req.text();
+  let text: string;
+  try {
+    text = await req.text();
+  } catch {
+    return fail(400, 'bad-body');
+  }
   if (new TextEncoder().encode(text).length > FEEDBACK_MAX_BYTES) {
     return fail(413, 'too-large', 'body');
   }

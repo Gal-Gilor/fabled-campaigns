@@ -25,6 +25,9 @@ test('schema rejects bad messages, kinds, emails, and page paths', () => {
   assert.equal(bad({ email: 'not-an-email' }), false);
   assert.equal(bad({ pagePath: 'wiki' }), false);
   assert.equal(bad({ pagePath: '/wiki' }), true);
+  assert.equal(bad({ pagePath: '/wiki/monsters/owlbear' }), true);
+  assert.equal(bad({ pagePath: '/x\nSigned in: yes' }), false);
+  assert.equal(bad({ pagePath: '/x\u0000y' }), false);
 });
 
 test('whitespace-only email becomes undefined', () => {
