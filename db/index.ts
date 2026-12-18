@@ -1,10 +1,5 @@
 import { sql } from './client';
-import {
-  DEFAULT_IMAGE_SIZE,
-  clampImageSize,
-  type ImageSize,
-  type UserTier,
-} from '../app/lib/config';
+import { DEFAULT_IMAGE_SIZE, clampImageSize, type ImageSize, type UserTier } from '../app/lib/config';
 
 export interface ChatSession {
   id: string;
@@ -66,7 +61,7 @@ export interface SessionChatContext {
 // user's lore into this user's prompt.
 export async function getSessionChatContext(
   id: string,
-  userId: string,
+  userId: string
 ): Promise<SessionChatContext | null> {
   const rows = await sql`
     SELECT s.summary, c.name AS campaign_name, c.lore AS campaign_lore
@@ -74,11 +69,7 @@ export async function getSessionChatContext(
     LEFT JOIN campaigns c ON c.id = s.campaign_id AND c.user_id = s.user_id
     WHERE s.id = ${id} AND s.user_id = ${userId}
   `;
-  const list = rows as {
-    summary: unknown;
-    campaign_name: string | null;
-    campaign_lore: string | null;
-  }[];
+  const list = rows as { summary: unknown; campaign_name: string | null; campaign_lore: string | null }[];
   if (list.length === 0) return null;
   const row = list[0];
   return {
@@ -121,7 +112,7 @@ async function runPatchUpdate(
   assignments: Record<string, unknown>,
   id: string,
   userId: string,
-  rawClauses: RawClause[] = [],
+  rawClauses: RawClause[] = []
 ): Promise<Record<string, unknown> | null> {
   const setClauses: string[] = [];
   const values: unknown[] = [];
@@ -138,10 +129,7 @@ async function runPatchUpdate(
 
   // Empty patch: nothing to write — read the row so callers still get it back
   if (setClauses.length === 0) {
-    const rows = await sql.query(`SELECT * FROM ${table} WHERE id = $1 AND user_id = $2`, [
-      id,
-      userId,
-    ]);
+    const rows = await sql.query(`SELECT * FROM ${table} WHERE id = $1 AND user_id = $2`, [id, userId]);
     const row = (rows as unknown as { rows: unknown[] }).rows?.[0] ?? (rows as unknown[])[0];
     return (row as Record<string, unknown>) ?? null;
   }
@@ -160,7 +148,7 @@ async function runPatchUpdate(
 export async function updateSession(
   id: string,
   userId: string,
-  patch: { name?: string; messages?: string; starred?: number; campaign_id?: string | null },
+  patch: { name?: string; messages?: string; starred?: number; campaign_id?: string | null }
 ): Promise<ChatSession> {
   const now = Date.now();
   // updated_at tracks session activity, so a campaign-only patch must not bump
@@ -182,8 +170,8 @@ export async function updateSession(
     id,
     userId,
     stampsFirstMessage
-      ? [{ render: p => `first_message_at = COALESCE(first_message_at, ${p})`, value: now }]
-      : [],
+      ? [{ render: (p) => `first_message_at = COALESCE(first_message_at, ${p})`, value: now }]
+      : []
   );
   if (!row) throw new Error('Session not found');
   return serializeRow(row as unknown as RawChatSession);
@@ -192,7 +180,7 @@ export async function updateSession(
 export async function updateSessionSummary(
   id: string,
   userId: string,
-  summary: string,
+  summary: string
 ): Promise<void> {
   const summaryObj: unknown = JSON.parse(summary);
   await sql`
@@ -211,11 +199,7 @@ export async function deleteSession(id: string, userId: string): Promise<void> {
 
 // True when this user's session history contains the given text (e.g. a map URL
 // the session produced). Used to scope edits of uncollected maps to their session.
-export async function sessionReferencesText(
-  sessionId: string,
-  userId: string,
-  text: string,
-): Promise<boolean> {
+export async function sessionReferencesText(sessionId: string, userId: string, text: string): Promise<boolean> {
   const rows = await sql`
     SELECT 1 FROM chat_sessions
     WHERE id = ${sessionId} AND user_id = ${userId} AND position(${text} in messages::text) > 0
@@ -274,7 +258,7 @@ export async function getCampaignById(userId: string, id: string): Promise<DbCam
 
 export async function createCampaign(
   userId: string,
-  data: { name: string; lore?: string | null },
+  data: { name: string; lore?: string | null }
 ): Promise<DbCampaign> {
   const id = crypto.randomUUID();
   const now = Date.now();
@@ -291,13 +275,13 @@ export async function createCampaign(
 export async function updateCampaign(
   id: string,
   userId: string,
-  patch: { name?: string; lore?: string | null },
+  patch: { name?: string; lore?: string | null }
 ): Promise<DbCampaign | null> {
   const row = await runPatchUpdate(
     'campaigns',
     { updated_at: Date.now(), name: patch.name, lore: patch.lore },
     id,
-    userId,
+    userId
   );
   return row ? serializeCampaign(row as unknown as RawCampaign) : null;
 }
@@ -351,10 +335,7 @@ function serializeCollection(row: RawCollection): DbCollection {
   };
 }
 
-export async function listCollectionsBySession(
-  userId: string,
-  sessionId: string,
-): Promise<DbCollection[]> {
+export async function listCollectionsBySession(userId: string, sessionId: string): Promise<DbCollection[]> {
   const rows = await sql`
     SELECT c.* FROM collections c
     JOIN collection_sessions cs ON cs.collection_id = c.id
@@ -364,10 +345,7 @@ export async function listCollectionsBySession(
   return (rows as RawCollection[]).map(serializeCollection);
 }
 
-export async function getCollectionsForUser(
-  userId: string,
-  excludeSessionId: string,
-): Promise<DbCollection[]> {
+export async function getCollectionsForUser(userId: string, excludeSessionId: string): Promise<DbCollection[]> {
   const rows = await sql`
     SELECT c.* FROM collections c
     WHERE c.user_id = ${userId}
@@ -390,13 +368,7 @@ export async function getCollectionById(userId: string, id: string): Promise<DbC
 
 export async function createCollection(
   userId: string,
-  data: {
-    name: string;
-    terrain?: string;
-    setting?: string;
-    ambiance?: string;
-    visualDetails?: string;
-  },
+  data: { name: string; terrain?: string; setting?: string; ambiance?: string; visualDetails?: string }
 ): Promise<DbCollection> {
   const id = crypto.randomUUID();
   const now = Date.now();
@@ -421,13 +393,7 @@ export async function createCollection(
 export async function updateCollection(
   id: string,
   userId: string,
-  patch: {
-    name?: string;
-    terrain?: string;
-    setting?: string;
-    ambiance?: string;
-    visualDetails?: string;
-  },
+  patch: { name?: string; terrain?: string; setting?: string; ambiance?: string; visualDetails?: string }
 ): Promise<DbCollection> {
   const row = await runPatchUpdate(
     'collections',
@@ -440,7 +406,7 @@ export async function updateCollection(
       visual_details: patch.visualDetails,
     },
     id,
-    userId,
+    userId
   );
   if (!row) throw new Error('Collection not found');
   return serializeCollection(row as unknown as RawCollection);
@@ -452,10 +418,7 @@ export async function deleteCollection(id: string, userId: string): Promise<void
   `;
 }
 
-export async function linkCollectionToSession(
-  collectionId: string,
-  sessionId: string,
-): Promise<void> {
+export async function linkCollectionToSession(collectionId: string, sessionId: string): Promise<void> {
   const id = crypto.randomUUID();
   const now = Date.now();
   await sql`
@@ -465,10 +428,7 @@ export async function linkCollectionToSession(
   `;
 }
 
-export async function deleteCollectionSessionLink(
-  collectionId: string,
-  sessionId: string,
-): Promise<void> {
+export async function deleteCollectionSessionLink(collectionId: string, sessionId: string): Promise<void> {
   await sql`
     DELETE FROM collection_sessions
     WHERE collection_id = ${collectionId} AND session_id = ${sessionId}
@@ -480,12 +440,12 @@ export async function getSessionIdsForCollection(collectionId: string): Promise<
     SELECT session_id FROM collection_sessions
     WHERE collection_id = ${collectionId} AND session_id IS NOT NULL
   `;
-  return (rows as { session_id: string }[]).map(r => r.session_id);
+  return (rows as { session_id: string }[]).map((r) => r.session_id);
 }
 
 export async function countOtherSessionsForCollection(
   collectionId: string,
-  currentSessionId: string,
+  currentSessionId: string
 ): Promise<number> {
   const rows = await sql`
     SELECT COUNT(*)::int AS count
@@ -530,10 +490,7 @@ function serializeLocation(row: RawLocation): DbLocation {
   };
 }
 
-export async function listLocations(
-  collectionId: string,
-  sessionId?: string,
-): Promise<DbLocation[]> {
+export async function listLocations(collectionId: string, sessionId?: string): Promise<DbLocation[]> {
   if (sessionId) {
     const rows = await sql`
       SELECT * FROM locations
@@ -549,10 +506,7 @@ export async function listLocations(
 }
 
 export async function createLocation(data: {
-  id: string;
-  collectionId: string;
-  sessionId: string | null;
-  name: string;
+  id: string; collectionId: string; sessionId: string | null; name: string;
 }): Promise<DbLocation> {
   const now = Date.now();
   const rows = await sql`
@@ -565,7 +519,7 @@ export async function createLocation(data: {
 
 export async function deleteLocationsByCollectionAndSession(
   collectionId: string,
-  sessionId: string,
+  sessionId: string
 ): Promise<string[]> {
   // First collect blob_urls to delete from storage
   const artifacts = await sql`
@@ -573,7 +527,7 @@ export async function deleteLocationsByCollectionAndSession(
     JOIN locations l ON l.id = a.location_id
     WHERE l.collection_id = ${collectionId} AND l.session_id = ${sessionId}
   `;
-  const blobUrls = (artifacts as { blob_url: string }[]).map(a => a.blob_url);
+  const blobUrls = (artifacts as { blob_url: string }[]).map((a) => a.blob_url);
 
   // Delete locations (artifacts cascade)
   await sql`
@@ -622,7 +576,7 @@ function serializeArtifact(row: RawArtifact): DbArtifact {
 
 export async function createArtifact(
   locationId: string,
-  data: { blobUrl: string; prompt?: string; mediaType?: string; parentArtifactId?: string },
+  data: { blobUrl: string; prompt?: string; mediaType?: string; parentArtifactId?: string }
 ): Promise<DbArtifact> {
   const id = crypto.randomUUID();
   const now = Date.now();
@@ -644,7 +598,7 @@ export interface ArtifactWithContext {
 // can't tell the two apart.
 export async function getArtifactWithContext(
   artifactId: string,
-  userId: string,
+  userId: string
 ): Promise<ArtifactWithContext | null> {
   const rows = await sql`
     SELECT
@@ -779,7 +733,7 @@ export async function getUserSettings(userId: string): Promise<UserSettings> {
 
 export async function upsertUserSettings(
   userId: string,
-  settings: { imageSize: ImageSize },
+  settings: { imageSize: ImageSize }
 ): Promise<UserSettings> {
   const now = Date.now();
   const rows = await sql`
