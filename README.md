@@ -89,6 +89,31 @@ link to each stat block. The old one-page-per-stat-block URLs redirect to their 
 page. Every magic item has its own page. The wiki can also be opened in a modal from
 inside the app. All wiki pages are included in the sitemap.
 
+### Feedback
+
+A floating "Feedback" button sits at the bottom-right of the main page, the standalone wiki pages,
+and the sign-in page. In the chat it sits just above the composer. It is hidden inside the chat's
+wiki modal and on `/admin/*`. On screens under 768px it is an icon-only circle.
+
+The button opens a short form with a type (Suggestion, Bug, Question, or Other), a message of 10
+to 2,000 characters, and an optional email for people who want a reply. Guests and signed-in users
+can both send feedback. The form code and the Turnstile script load only on the first click.
+
+Submissions are saved in the `feedback` table. The admin page at `/admin/feedback` lists them
+newest first, 100 per page, with a filter for New, Read, and Archived. It is visible only to
+signed-in users whose email is in `ADMIN_EMAILS`. Everyone else gets a 404. When a sender left an
+email, the row has a "Copy" button and a "Reply" link. Replies come from your own mail client, not
+from the site.
+
+Each submission can also send a plain-text email alert to the owner through Resend. The alert has
+no Reply-To header. The owner's address lives only in server environment variables. It is never
+sent to the browser or stored in the repository.
+
+The endpoint is built to resist abuse: origin and size checks, per-sender and global rate limits
+stored in Neon, a honeypot field, and an optional Cloudflare Turnstile check. Every extra is
+optional. If a setting is missing, that feature stays off and the app does not raise an error. See
+[Optional feedback setup](#optional-feedback-setup).
+
 ### Planned
 
 The agent already exposes `generateCharacter`, `createCampaign`, and `lookupSRD` tools, but they
@@ -278,6 +303,12 @@ explicitly, and it is already in `.gitignore`.
 | `GOOGLE_CLOUD_PROJECT` | Yes | `app/lib/vertexClient.ts` | Vertex AI project ID |
 | `GOOGLE_APPLICATION_CREDENTIALS` | Local | Google auth library | Path to the service account JSON file |
 | `GOOGLE_SERVICE_ACCOUNT_KEY` | Production | `app/lib/vertexClient.ts` | Base64-encoded service account JSON |
+| `ADMIN_EMAILS` | No | Feedback admin page and API | Comma-separated emails allowed to open `/admin/feedback` |
+| `RESEND_API_KEY` | No | Feedback alert | Sends the email alert for each submission |
+| `FEEDBACK_NOTIFY_TO` | No | Feedback alert | Inbox that receives the alerts |
+| `FEEDBACK_NOTIFY_FROM` | No | Feedback alert | Sender of the alerts |
+| `TURNSTILE_SECRET_KEY` | No | Feedback route | Verifies Cloudflare Turnstile tokens on the server |
+| `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | No | Feedback form | Renders the Turnstile widget. Public by design |
 
 When `GOOGLE_SERVICE_ACCOUNT_KEY` is set, the app uses it and ignores
 `GOOGLE_APPLICATION_CREDENTIALS`. When self-hosting outside Vercel behind a proxy, Auth.js may
@@ -287,6 +318,11 @@ The Neon integration from the Vercel Marketplace also creates `PG*`, `POSTGRES_*
 variables (for example `POSTGRES_URL`, `POSTGRES_PRISMA_URL`, `NEON_PROJECT_ID`,
 `NEON_AUTH_BASE_URL`). The app does not read them. It uses Auth.js with its own tables, not Neon
 Auth.
+
+The six feedback variables are optional. A missing, empty, or partly set group turns its feature
+off without an error. Alerts need all three of `RESEND_API_KEY`, `FEEDBACK_NOTIFY_TO`, and
+`FEEDBACK_NOTIFY_FROM`. Turnstile needs both of its keys. Only the Turnstile site key is sent to
+the browser.
 
 `NODE_ENV` does not need to be set. Next.js sets it to `development` for `npm run dev` and
 `production` for `npm run build` and `npm start`.
@@ -306,6 +342,8 @@ Tables:
 | `artifacts` | Map image versions (Blob URL, prompt, parent version) |
 | `user_settings` | Per-user map image quality (`1K`, `2K`, `4K`) |
 | `usage_events` | Per-request token and image usage, for cost tracking |
+| `rate_limits` | Fixed-window request counters, keyed by user, IP, or feature |
+| `feedback` | Feedback submissions: type, message, optional email, page path, optional user, status (`new`, `read`, `archived`) |
 
 Relationships:
 
@@ -317,7 +355,7 @@ Relationships:
 
 Migrations are SQL strings in `db/schema/`. Every statement is idempotent (`IF NOT EXISTS`,
 `ADD COLUMN IF NOT EXISTS`), so the script can run repeatedly. `db/migrate.ts` runs them in
-order: auth, user settings, chat sessions, campaigns, collections, usage events.
+order: auth, user settings, chat sessions, campaigns, collections, usage events, rate limits, feedback.
 
 | Command | What it does |
 |---|---|
@@ -342,12 +380,33 @@ The production site runs on Vercel with Neon and Vercel Blob.
 5. Add the production callback URL to the Google OAuth client.
 6. Deploy from the dashboard or with `vercel --prod`. The build migrates the database.
 
+### Optional feedback setup
+
+The feedback form works without any of these steps. Each one turns on an extra.
+
+1. Admin page: add `ADMIN_EMAILS` (the Google address you sign in with) in Vercel under Settings >
+   Environment Variables, redeploy, then open `/admin/feedback`.
+2. Email alerts: create a Resend account and an API key with sending access. Add
+   `RESEND_API_KEY`, `FEEDBACK_NOTIFY_TO`, and `FEEDBACK_NOTIFY_FROM`, then redeploy. Without a
+   verified domain, Resend's shared test sender (`onboarding@resend.dev`) can deliver only to the
+   address the Resend account was created with. Use that address for `FEEDBACK_NOTIFY_TO`.
+3. Bot check: create a Turnstile widget in the Cloudflare dashboard (managed mode, hostname
+   `fabledcampaigns.com`). Add `NEXT_PUBLIC_TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY`, then
+   redeploy. Both are needed. With only one set, the check stays off.
+4. Edge and spend settings, which live in dashboards and not in the repository:
+   - Vercel's built-in DDoS mitigation covers network-level floods on every deployment.
+   - Add a Vercel Firewall rate-limit rule for `/api/feedback` (for example 10 requests per minute
+     per IP), if your plan includes rate-limit rules. Blocked requests never start a function or
+     reach Neon.
+   - Set a spend limit in Vercel, if your plan offers spend management, and a maximum autoscaling
+     compute size in Neon.
+
 Place the Vercel function region close to the Neon region. Every database query is an HTTP
 round trip, and the chat route makes one before the model starts responding.
 
 ## API reference
 
-All routes except `/api/chat` and `/api/auth/*` return `401` without a signed-in session.
+All routes except `/api/chat`, `POST /api/feedback`, and `/api/auth/*` return `401` without a signed-in session. `PATCH /api/feedback/[id]` returns `404` instead, so the admin route is not revealed.
 `/api/chat` also works for guests, but nothing is saved.
 
 | Route | Method | Description |
@@ -374,6 +433,8 @@ All routes except `/api/chat` and `/api/auth/*` return `401` without a signed-in
 | | DELETE | Delete a location |
 | `/api/artifacts` | POST | Record an artifact for an existing Blob URL. Body `{ locationId, blobUrl, prompt?, mediaType? }` |
 | `/api/artifacts/[id]` | DELETE | Body `{ blobUrl? }`. Deletes the Blob file, then the row |
+| `/api/feedback` | POST | Open to guests. Body `{ kind, message, email?, pagePath?, website?, turnstileToken? }`. Returns `201 { ok: true }`. See below |
+| `/api/feedback/[id]` | PATCH | Admin only (`ADMIN_EMAILS`), `404` for everyone else. Body `{ status }` (`new`, `read`, or `archived`) |
 | `/api/settings` | GET | Get the signed-in user's map image quality (`1K` for guests) |
 | | PATCH | Body `{ imageSize }` (`1K`, `2K`, or `4K`). Updates the setting |
 
@@ -382,6 +443,14 @@ collection, only this session's locations, artifacts, and Blob files are removed
 dropped. If no other session uses it, the response is `{ deleted: false, reason:
 "requires_confirmation" }`. With `confirmed: true`, the collection and all of its locations,
 artifacts, and Blob files are deleted.
+
+`POST /api/feedback` rejects bad requests in order: a non-JSON content type (`415`), a body over
+16 KB (`413`), a foreign origin (`403`), more than 10 submissions per hour for a signed-in user or
+3 per hour for a guest IP (`429`), invalid input (`400`), and a failed Turnstile check (`403`). It
+returns `503` when the rate-limit counter or Turnstile is unavailable, or when the site-wide cap
+of 200 submissions per hour is reached. A filled honeypot field returns `200 { ok: true }` and
+stores nothing. The email alert is sent after the response, capped at 20 per hour. Over the cap,
+the submission is still stored.
 
 ### Agent tools
 
@@ -415,7 +484,9 @@ Both map tools return a JSON string that the chat UI renders as an image card:
 - Campaign lore is limited to 20,000 characters by the API.
 - The Google service account key is read from an environment variable and never committed.
 - Map images in Vercel Blob are public. Anyone with a map's URL can view it.
-- There is no rate limiting on the chat or map endpoints.
+- There is no rate limiting on the chat or map endpoints. The feedback endpoint is rate limited.
+- The feedback alert email address and API key are read from server environment variables only.
+- Feedback messages are stored and shown as plain text.
 
 ## Troubleshooting
 

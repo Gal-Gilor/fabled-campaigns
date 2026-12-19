@@ -102,3 +102,16 @@ export const TRANSCRIBE_GUEST_LIMIT_PER_WINDOW = 20;
 
 // The chat textarea grows to about 8 lines, then scrolls
 export const CHAT_INPUT_MAX_HEIGHT_PX = 200;
+
+// Feedback form. All feedback counters must use the same window as every other
+// rate_limits key: incrementRateLimit deletes all rows from earlier windows
+// whenever any key starts a new window, so a longer window would reset hourly.
+export const FEEDBACK_API_PATH = '/api/feedback';
+// Room for a 2,000-character message in a 3-byte script plus the Turnstile token
+export const FEEDBACK_MAX_BYTES = 16 * 1024;
+export const FEEDBACK_RATE_WINDOW_MS = TRANSCRIBE_RATE_WINDOW_MS;
+export const FEEDBACK_USER_LIMIT_PER_WINDOW = 10;
+export const FEEDBACK_GUEST_LIMIT_PER_WINDOW = 3;
+export const FEEDBACK_GLOBAL_LIMIT_PER_WINDOW = 200;
+export const FEEDBACK_NOTIFY_LIMIT_PER_WINDOW = 20;
+export const FEEDBACK_ADMIN_PAGE_SIZE = 100;

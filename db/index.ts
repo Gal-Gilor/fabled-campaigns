@@ -769,3 +769,77 @@ export async function incrementRateLimit(key: string, windowStart: number): Prom
   if (count === 1) await sql`DELETE FROM rate_limits WHERE window_start < ${windowStart}`;
   return count;
 }
+
+// ---------------------------------------------------------------------------
+// Feedback
+// ---------------------------------------------------------------------------
+
+export interface FeedbackRow {
+  id: string;
+  kind: string;
+  message: string;
+  email: string | null;
+  page_path: string | null;
+  user_id: string | null;
+  status: string;
+  created_at: number;
+}
+
+// Neon can return BIGINT as a string, so created_at is converted here.
+function toFeedbackRow(row: Omit<FeedbackRow, 'created_at'> & { created_at: number | string }) {
+  return { ...row, created_at: Number(row.created_at) } as FeedbackRow;
+}
+
+type RawFeedbackRow = Parameters<typeof toFeedbackRow>[0];
+
+export async function insertFeedback(input: {
+  kind: string;
+  message: string;
+  email: string | null;
+  pagePath: string | null;
+  userId: string | null;
+}): Promise<FeedbackRow> {
+  const id = crypto.randomUUID();
+  const now = Date.now();
+  const rows = await sql`
+    INSERT INTO feedback (id, kind, message, email, page_path, user_id, status, created_at)
+    VALUES (${id}, ${input.kind}, ${input.message}, ${input.email}, ${input.pagePath},
+            ${input.userId}, 'new', ${now})
+    RETURNING *
+  `;
+  return toFeedbackRow((rows as RawFeedbackRow[])[0]);
+}
+
+// Newest first. before is the created_at cursor: only rows strictly older are returned.
+export async function listFeedback(
+  status: string,
+  limit: number,
+  before?: number,
+): Promise<FeedbackRow[]> {
+  const rows =
+    before === undefined
+      ? await sql`
+          SELECT * FROM feedback
+          WHERE status = ${status}
+          ORDER BY created_at DESC
+          LIMIT ${limit}
+        `
+      : await sql`
+          SELECT * FROM feedback
+          WHERE status = ${status} AND created_at < ${before}
+          ORDER BY created_at DESC
+          LIMIT ${limit}
+        `;
+  return (rows as RawFeedbackRow[]).map(toFeedbackRow);
+}
+
+export async function countFeedback(status: string): Promise<number> {
+  const rows = await sql`SELECT COUNT(*)::int AS count FROM feedback WHERE status = ${status}`;
+  return (rows as { count: number }[])[0].count;
+}
+
+// Returns true when a row was updated.
+export async function updateFeedbackStatus(id: string, status: string): Promise<boolean> {
+  const rows = await sql`UPDATE feedback SET status = ${status} WHERE id = ${id} RETURNING id`;
+  return rows.length > 0;
+}

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import localFont from "next/font/local";
 import { SessionProvider } from "next-auth/react";
 import "./globals.css";
+import FeedbackButton from "./components/feedback-button";
 
 const cinzel = localFont({
   src: "./fonts/cinzel-latin.woff2",
@@ -59,7 +60,10 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body className={`${cinzel.variable} ${roboto.variable} antialiased`}>
-        <SessionProvider>{children}</SessionProvider>
+        <SessionProvider>
+          {children}
+          <FeedbackButton />
+        </SessionProvider>
       </body>
     </html>
   );

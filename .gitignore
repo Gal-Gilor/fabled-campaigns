@@ -77,3 +77,6 @@ CLAUDE.md
 # OS
 .DS_Store
 Thumbs.db
+# TypeScript and Next.js generated files
+*.tsbuildinfo
+next-env.d.ts
